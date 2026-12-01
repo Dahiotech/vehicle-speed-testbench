@@ -1,6 +1,6 @@
 # Vehicle speed estimation test bench
 
-Live site: https://okiejoedev.github.io/vehicle-speed-testbench/
+Live site: https://dahiotech.github.io/vehicle-speed-testbench/
 
 Browser test bench and results page for the master's research **"Enhanced Real-Time Deep Learning Framework for Robust Speed Estimation of Surrounding Vehicles in Autonomous Driving"** by Dahunsi Idris Olanrewaju.
 
