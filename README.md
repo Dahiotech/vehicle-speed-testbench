@@ -2,7 +2,7 @@
 
 Live site: https://okiejoedev.github.io/vehicle-speed-testbench/
 
-Browser test bench and results page for the master's research **"Enhanced Real-Time Deep Learning Framework for Robust Speed Estimation of Surrounding Vehicles in Autonomous Driving"** by Joseph Okeoma.
+Browser test bench and results page for the master's research **"Enhanced Real-Time Deep Learning Framework for Robust Speed Estimation of Surrounding Vehicles in Autonomous Driving"** by Dahunsi Idris Olanrewaju.
 
 - **`index.html` – test bench.** Load any dashcam or roadside video. The page runs YOLO11 detection (ONNX Runtime Web, in the browser), ByteTrack-style tracking, inverse perspective mapping, ego-motion compensation and the confidence-aware Kalman refinement used in the thesis, and overlays each vehicle's ID and estimated speed. Enter a vehicle's true speed to see the error. Videos never leave the device.
 - **`results.html` – thesis results.** Measured results on the KITTI Tracking benchmark (test sequences 9, 14, 15, 18): detection, tracking, speed accuracy, robustness, runtime, ablation and statistics.
