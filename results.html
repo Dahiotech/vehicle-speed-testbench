@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle Speed Estimation Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research results page read by supervisors and examiners, newspaper-graphics standard
+   IDEA a German direction sign (KITTI was filmed around Karlsruhe): sign-blue band, white DIN-style lettering, route with exits
+   PICTURE the ablation: six speed estimators on the same detections, error bars, the complete framework in red at the bottom
+   COLOUR white ground, ink #121417, sign blue #1d4f9c dominant band, signal red #e0402a accent, asphalt grey support
+   TYPE Barlow Semi Condensed (DIN-like) for titles and figures + Barlow text
+   LAYOUT laptop: blue band with finding and key figures left, ablation chart right; phone: title, chart, figures stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1215);--ink:light-dark(#121417,#e9ecef);--mute:light-dark(#5b6168,#9aa3ad);--rule:light-dark(#dfe2e6,#2a3037);--blue:light-dark(#1d4f9c,#163e7c);--blue2:light-dark(#e8eef8,#16202e);--red:light-dark(#e0402a,#ff6a52);--grey:light-dark(#9aa1a9,#6b737c);--panel:light-dark(#f5f6f8,#161a1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.01em}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h3{font-size:20px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--blue);color:#fff}
+.hero p{color:#dfe8f6}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.by{font-size:15px;color:#c9d7ee;margin-bottom:22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:2px;margin-top:22px;border:2px solid #fff;border-radius:6px;overflow:hidden}
+.kpi{padding:12px 14px;background:rgba(255,255,255,.08)}
+.kpi .num{font-size:clamp(28px,3vw,36px);font-weight:700;line-height:1;white-space:nowrap}
+.kpi small{display:block;font-size:13px;color:#dfe8f6;margin-top:4px}
+.sign{background:#fff;color:#121417;border-radius:8px;border:3px solid #fff;outline:2px solid #fff;outline-offset:3px;padding:18px 18px 10px}
+.sign h3{color:#121417;margin-bottom:4px}
+.sign .note{font-size:13px;color:#5b6168;margin:6px 0 0}
+.bars{display:grid;gap:9px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px}
+.bar .lab{line-height:1.2}
+.track{position:relative;height:24px}
+.track i{position:absolute;left:0;top:0;height:13px;background:#9aa1a9;border-radius:2px}
+.track b{position:absolute;left:0;top:15px;height:7px;background:#c9cdd2;border-radius:2px}
+.bar.win .track i{background:#e0402a}.bar.win .track b{background:#f2a497}.bar.win{font-weight:600}
+.bar .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.key{display:flex;gap:16px;font-size:13px;color:#5b6168;flex-wrap:wrap;margin-top:6px}
+.key span::before{content:"";display:inline-block;width:12px;height:8px;margin-right:6px;background:#9aa1a9;vertical-align:middle}
+.key span+span::before{background:#c9cdd2;height:5px}
+nav{position:relative;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:4px;font-weight:500;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--blue2);outline:none}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.route{display:flex;flex-wrap:wrap;gap:0;margin-top:18px;counter-reset:s}
+.stop{flex:1 1 150px;position:relative;padding:44px 14px 6px 0}
+.stop::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:var(--blue)}
+.stop::after{content:"";position:absolute;left:0;top:7px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:5px solid var(--blue)}
+.stop.hot::after{border-color:var(--red)}
+.stop:last-child::before{right:auto;width:22px}
+.stop strong{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:19px}
+.stop span{font-size:14px;color:var(--mute);display:block;line-height:1.35}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}
+.fig{position:relative;min-height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px Barlow,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.win td{font-weight:600;color:var(--red)}
+.scroll{overflow-x:auto}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.row .t{height:12px;background:var(--rule);border-radius:2px;position:relative}
+.row .t i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:2px}
+.row .t i.r{background:var(--red)}
+.row .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px;margin-top:6px}
+.facts div{border-top:3px solid var(--blue);padding-top:8px}
+.facts .num{font-size:30px;font-weight:700;line-height:1.1;display:block}
+.facts span{font-size:14px;color:var(--mute)}
+ul{margin:0 0 12px;padding-left:20px;max-width:70ch}
+li{margin-bottom:6px}
+footer{background:var(--blue);color:#dfe8f6;font-size:15px}
+footer strong{color:#fff}
+@media(max-width:760px){.hero .grid,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3.2em;font-size:13px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stop{flex-basis:100%;padding:0 0 14px 40px}.stop::before{left:8px;right:auto;top:0;bottom:0;width:6px;height:auto}.stop::after{top:0}.stop:last-child::before{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar .track i,.bar .track b{transition:width .9s ease-out}}
+</style>
+</head>
+<body>
+<header class="hero band">
+ <div class="wrap grid">
+  <div>
+   <div class="by">Joseph Okeoma · Master's research · Results, November 2026</div>
+   <h1>Uncertainty-aware fusion cuts monocular speed error to 8.3 km/h</h1>
+   <p>An enhanced real-time framework (YOLO11 + ByteTrack + IPM + ego-motion compensation + confidence-aware Kalman refinement) estimates the speed of surrounding vehicles from one onboard camera. It was measured on four held-out KITTI Tracking sequences.</p>
+   <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="sign" id="ablation-sign">
+   <h3>Speed error by estimator on identical detections</h3>
+   <div class="key"><span>MAE (km/h)</span><span>RMSE (km/h)</span></div>
+   <div class="bars" id="abl"></div>
+   <p class="note">All six use the same YOLO11 + ByteTrack tracks and the same 4,215 test observations; only the speed stage differs.</p>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="index.html" style="background:var(--red);color:#fff">Try the test bench</a><a href="#pipeline">Pipeline</a><a href="#data">Data</a><a href="#detection">Detection &amp; tracking</a><a href="#speed">Speed accuracy</a><a href="#robustness">Robustness</a><a href="#runtime">Runtime</a><a href="#statistics">Statistics</a><a href="#limits">Limits</a>
+</div></nav>
+
+<section class="band" id="pipeline"><div class="wrap">
+ <h2>Every frame runs the same seven-stop route</h2>
+ <p>Each camera frame passes through the route below. The red stops are the parts this work adds to a standard detect-and-track pipeline; the ablation shows they carry most of the accuracy gain.</p>
+ <div class="route">
+  <div class="stop"><strong>Camera frame</strong><span>Monocular RGB, KITTI 10 Hz</span></div>
+  <div class="stop"><strong>YOLO11s</strong><span>Vehicle detection, fine-tuned on KITTI</span></div>
+  <div class="stop"><strong>ByteTrack</strong><span>Keeps one ID per vehicle across frames</span></div>
+  <div class="stop"><strong>IPM</strong><span>Box ground point to road-plane metres</span></div>
+  <div class="stop hot"><strong>Ego-motion</strong><span>Removes the camera car's own motion</span></div>
+  <div class="stop hot"><strong>Kalman refinement</strong><span>Weights each fix by range and confidence, rejects outliers</span></div>
+  <div class="stop"><strong>Speed</strong><span>km/h per vehicle, every frame</span></div>
+ </div>
+</div></section>
+
+<section class="band" id="data" style="background:var(--blue2)"><div class="wrap two">
+ <div>
+  <h2>21 KITTI sequences, split by sequence</h2>
+  <p>Cars, vans and trucks form one vehicle class. Whole sequences stay in one split, so no test frame was seen in training or tuning. Reference speeds come from KITTI's 3D labels moved into a world frame with the OXTS ego pose.</p>
+  <p>Camera height (<span class="num" id="camh"></span> m) and pitch for IPM were estimated from training labels only; KITTI's official mounting height is 1.65 m.</p>
+ </div>
+ <div class="scroll"><table id="split"><thead><tr><th>Split</th><th class="n">Seq.</th><th class="n">Frames</th><th class="n">Share</th><th class="n">Vehicle boxes</th><th class="n">Tracks</th></tr></thead><tbody></tbody></table>
+ <p class="cap">Test sequences 9, 14, 15, 18 · validation 1, 5, 6 · the rest train.</p></div>
+</div></section>
+
+<section class="band" id="detection"><div class="wrap">
+ <h2>Detection is strong; association beats detection in tracking</h2>
+ <div class="two">
+  <div class="panel">
+   <h3>YOLO11s on 1,624 test frames</h3>
+   <div class="rows" id="det"></div>
+   <div class="fig" id="trainfig" style="min-height:220px;margin-top:18px"><svg id="train" role="img" aria-label="Validation mAP by training epoch"></svg></div>
+   <p class="cap">Validation mAP over 25 epochs; best at epoch 23.</p>
+  </div>
+  <div class="panel">
+   <h3>ByteTrack on 127 evaluated vehicles</h3>
+   <div class="scroll"><table><tbody id="trk"></tbody></table></div>
+   <p class="cap">AssA above DetA: missed detections, not ID mix-ups, limit tracking. TrackEval, IoU 0.5.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="speed" style="background:var(--panel)"><div class="wrap">
+ <h2>Nearly half of estimates land within 5 km/h; error grows with speed</h2>
+ <div class="facts" id="sfacts"></div>
+ <div class="two" style="margin-top:22px">
+  <div><h3>Estimated vs reference speed</h3><div class="fig"><svg id="scatter" role="img" aria-label="Scatter of estimated against reference speed"></svg></div>
+   <p class="cap">Random sample of <span id="npts"></span> of 4,215 observations; dashed line is perfect agreement.</p></div>
+  <div><h3>Residuals, all 4,215 observations</h3><div class="fig"><svg id="hist" role="img" aria-label="Histogram of speed residuals"></svg></div>
+   <p class="cap">Estimated minus reference. Mean bias +4.2 km/h: noise in position always adds speed.</p></div>
+ </div>
+ <h3 style="margin-top:22px">MAE by reference speed</h3>
+ <div class="rows" id="bins"></div>
+ <p class="cap">Fast vehicles are usually far away or oncoming, where IPM depth error grows with the square of range. Only 5 observations exceed 80 km/h.</p>
+</div></section>
+
+<section class="band" id="robustness"><div class="wrap">
+ <h2>Degraded images lose vehicles rather than mis-measure them</h2>
+ <p>Low light, blur and occlusion were simulated on the same test sequences. Tracking quality falls sharply and up to 43% of speed observations disappear, while the vehicles still tracked are measured about as well. Only occlusion raises the error of what remains.</p>
+ <div class="two">
+  <div class="scroll"><table class="stack" id="cond"><thead><tr><th>Condition</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">FPS</th><th class="n">Obs. kept</th></tr></thead><tbody></tbody></table>
+  <p class="cap">Errors in km/h. Dense traffic = frames with 5 or more evaluated vehicles.</p></div>
+  <div class="panel"><h3>Tracking quality (HOTA)</h3><div class="rows" id="hota"></div><p class="cap">Mostly-lost vehicles rise from 8 to 54 in low light.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="runtime" style="background:var(--blue2)"><div class="wrap two">
+ <div><h2>60 frames a second on one T4 GPU</h2>
+ <p>Detection and tracking take nearly all the time; the geometric and refinement stages add about half a millisecond. Even the slowest 5% of frames fit inside a 30 FPS camera's 33.3 ms budget. Timing excludes image decoding and was measured on a data-centre GPU, not in-car hardware.</p></div>
+ <div class="rows" id="rt"></div>
+</div></section>
+
+<section class="band" id="statistics"><div class="wrap">
+ <h2>Every gain is significant at track level</h2>
+ <p>Wilcoxon signed-rank tests on per-track MAE for 116 tracks (p &lt; 0.001 for all). Positive values mean the alternative is worse than the complete framework. 95% bootstrap CI for the complete framework's MAE: <span class="num" id="ci"></span> km/h.</p>
+ <div class="scroll"><table class="stack" id="stat"><thead><tr><th>Compared with</th><th class="n">MAE reduction</th><th class="n">Mean diff.</th><th class="n">Median diff.</th><th class="n">p</th><th class="n">r</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="limits" style="background:var(--panel)"><div class="wrap two">
+ <div><h2>What these results do and don't show</h2>
+ <ul>
+  <li>Only KITTI was evaluated; BDD100K, Waymo and nuScenes remain future work.</li>
+  <li>Most test vehicles are parked or slow, so performance above 60 km/h rests on few observations.</li>
+  <li>Conditions were simulated, not recorded; ego-motion uses the car's own OXTS odometry.</li>
+  <li>A first refinement design scored 25.5 km/h MAE on test and was replaced; the new filter's two parameters were chosen on validation only, but a small optimistic bias can't be excluded.</li>
+ </ul></div>
+ <div><h3>Reproduce it</h3>
+ <p>Everything comes from one Colab notebook on a free T4: KITTI download, YOLO11s training (25 epochs, 960 px), ByteTrack, the six speed estimators, TrackEval metrics and the statistics. Ultralytics 8.4.220, PyTorch 2.14.1.</p>
+ <p class="cap">Data: Geiger, Lenz &amp; Urtasun (2012), KITTI Vision Benchmark Suite, academic licence.</p></div>
+</div></section>
+
+<footer class="band"><div class="wrap"><strong>Enhanced Real-Time Deep Learning Framework for Robust Speed Estimation of Surrounding Vehicles in Autonomous Driving</strong><br>Joseph Okeoma · All figures measured on KITTI Tracking test sequences 9, 14, 15, 18 · November 2026</div></footer>
+
+<script>
+{
+const R={"env": {"python": "3.13.16", "torch": "2.14.1+cu130", "ultralytics": "8.4.220", "cuda": "13.0", "gpu": "Tesla T4"}, "split": {"train": [0, 2, 3, 4, 7, 8, 10, 11, 12, 13, 16, 17, 19, 20], "val": [1, 5, 6], "test": [9, 14, 15, 18]}, "inventory": {"train": {"sequences": 14, "frames": 5370, "vehicle_boxes": 20207, "vehicle_tracks": 372}, "val": {"sequences": 3, "frames": 1014, "vehicle_boxes": 4997, "vehicle_tracks": 144}, "test": {"sequences": 4, "frames": 1624, "vehicle_boxes": 6586, "vehicle_tracks": 133}}, "calibration": {"cam_height": 1.6289846090206095, "pitch_slope": -0.003088977428572027, "veh_height": 1.522788, "n": 12765}, "yolo_dataset": {"train": {"images": 2688, "boxes": 10111}, "val": {"images": 338, "boxes": 1663}, "test": {"images": 1624, "boxes": 6583}}, "training": {"base": "yolo11s.pt", "epochs": 25, "imgsz": 960, "batch": 16, "best_epoch": 23, "val_mAP50_best": 0.88263}, "detection": {"Precision": 0.8825008150563591, "Recall": 0.8028254595169375, "F1": 0.8407797742915688, "mAP50": 0.8710583711423059, "mAP50_95": 0.6109025902145294, "images": 1624, "instances": 6583, "mean_iou": 0.822394598156421}, "kf_val_N": 3067, "tracking": {"Daylight": {"MOTA": 0.7813772349088334, "MOTP": 0.8218948225592965, "IDF1": 0.8136303064915287, "HOTA": 0.6774794702278898, "DetA": 0.659853651572754, "AssA": 0.7082776100481163, "IDSW": 67, "Frag": 82, "MT": 76, "ML": 8, "GT": 127}, "Low illumination": {"MOTA": 0.5292972207470349, "MOTP": 0.8357406902158555, "IDF1": 0.6552194678189674, "HOTA": 0.5430639466011632, "DetA": 0.4526770713324191, "AssA": 0.6558455948580129, "IDSW": 41, "Frag": 71, "MT": 25, "ML": 54, "GT": 127}, "Partial occlusion": {"MOTA": 0.4664542396884404, "MOTP": 0.791166265691156, "IDF1": 0.5168756027000965, "HOTA": 0.41099599401384596, "DetA": 0.4397263147906088, "AssA": 0.39007833356348326, "IDSW": 129, "Frag": 168, "MT": 21, "ML": 29, "GT": 127}, "Motion blur": {"MOTA": 0.47866879093644893, "MOTP": 0.8175503503961417, "IDF1": 0.5761714151165529, "HOTA": 0.4534844726980774, "DetA": 0.401407202962434, "AssA": 0.5313069761632165, "IDSW": 29, "Frag": 72, "MT": 8, "ML": 51, "GT": 127}}, "ablation": {"Geometric baseline": [4215, 11.640657750424628, 21.06318819960908, 41.026082354091464, -1.0277546599139504, 5.619679784791204, 8.679261948652396, 46.38196915776987, 62.10307032501053, 0.07993552031932599], "YOLO11 + ByteTrack + basic motion": [4215, 19.681590288633146, 37.6865420665378, 93.04053893613774, -5.491420949931344, 9.587840263275417, 16.75144597147958, 34.780545670225386, 62.10859592193916, 0.07850295504887059], "Baseline with multi-frame analysis": [4215, 12.568934414094429, 23.02588958477572, 59.61801850155687, -1.4232600762711023, 6.296157489349881, 9.842419942541905, 44.34163701067615, 60.989624610655476, 0.3739034919955409], "Full framework without ego-motion compensation": [4215, 17.339587318689667, 21.673910449166474, 63.08793446551408, -1.1470479370388231, 16.208564769620104, 9.166781858627957, 21.281138790035588, 59.88616630610738, 0.6760193035711046], "Full framework without confidence-aware refinement": [4215, 13.139480220482989, 24.848316145425507, 59.37578576180815, -1.8220267078631331, 6.5064969996545985, 10.739632512521473, 42.84697508896797, 60.183936921267716, 0.5934012931033371], "Complete framework": [4215, 8.337742520867822, 12.633089173238238, 34.18481787545489, 0.27056547499611716, 5.229104352123483, 4.229790300855825, 48.27995255041518, 60.25810324320863, 0.5729504747539734]}, "full_tracks": 116, "gt_range": [0.0014755232358471182, 89.82421140922897], "conditions": {"Daylight": [4215, 8.337742520867822, 12.633089173238238, 34.18481787545489, 0.27056547499611716, 5.229104352123483, 4.229790300855825, 48.27995255041518, 60.25810324320863], "Low illumination": [2753, 6.978483166726846, 10.73633235992474, 32.143943604768545, 0.3926100858622329, 4.142892114235398, 2.4780848915250067, 55.35779150018162, 49.29437775067858], "Partial occlusion": [2595, 10.646339893741228, 15.994536097500669, 42.47321203903543, -0.4526699635613791, 6.488027590289116, 6.211896945283301, 43.15992292870906, 57.39437662158521], "Motion blur": [2406, 5.913693681571626, 9.611101158673733, 27.684581327949974, 0.46349498213191476, 3.1416052139466606, 3.0544097209451198, 63.38320864505403, 51.799644138862966], "High traffic density": [2621, 8.433050845169959, 12.661993197824527, 28.707900253288475, 0.022522706289634042, 5.287125382623021, 5.692242580459261, 47.53910721098818, 60.25810324320863]}, "dense_threshold": 5.0, "runtime": {"det_track_ms_mean": 16.022327938904105, "det_track_ms_p50": 15.10151999991649, "det_track_ms_p95": 21.269198299478372, "speed_module_ms": 0.5729504747539734, "end_to_end_ms": 16.59527841365808, "FPS": 60.25810324320863, "frames_timed": 1604}, "paired": {"Geometric baseline": [116, 7.0207430527981325, 4.385737813172426, 2.4236291965375765e-08, 0.5179666139812121, 28.37395704238725], "YOLO11 + ByteTrack + basic motion": [116, 23.558125875177296, 10.502375732975716, 1.2806692120125068e-18, 0.8177477851347829, 57.636845404290426], "Baseline with multi-frame analysis": [116, 10.437547188019607, 2.6711131460797013, 4.015793264445741e-11, 0.6131189993644274, 33.663887119037504], "Full framework without ego-motion compensation": [116, 9.141177684663793, 10.802673589957742, 1.0263628486770701e-12, 0.6617183359848869, 51.91498870402243], "Full framework without confidence-aware refinement": [116, 12.417569119391654, 2.5546066089452797, 4.8709376277123665e-12, 0.6415112433900642, 36.54435045405975]}, "full_CI95": [6.94176543562816, 10.088855677246146], "full_track_sd": 9.778903367787064, "error_by_speed": [["0\u20135", 2484, 8.270080172868985], ["5\u201320", 932, 4.537352165717609], ["20\u201340", 561, 9.197333338004196], ["40\u201360", 196, 20.83277579431008], ["60\u201380", 37, 26.074843128894248], ["\u226580", 5, 32.839220705655976]], "hist": [1, 2, 2, 1, 9, 12, 10, 7, 9, 3, 3, 8, 6, 4, 22, 16, 23, 29, 41, 41, 108, 124, 182, 470, 822, 561, 468, 300, 227, 165, 99, 91, 81, 69, 56, 47, 20, 18, 17, 9, 6, 1, 1, 2, 11, 7, 3, 1], "train_curve": [[1, 0.5324, 0.3533], [2, 0.8489, 0.5662], [3, 0.8134, 0.553], [4, 0.8397, 0.5815], [5, 0.8493, 0.5788], [6, 0.8442, 0.5859], [7, 0.8347, 0.5954], [8, 0.8789, 0.6413], [9, 0.8692, 0.6263], [10, 0.8809, 0.6489], [11, 0.8623, 0.6381], [12, 0.8826, 0.651], [13, 0.8763, 0.6538], [14, 0.876, 0.6473], [15, 0.8803, 0.655], [16, 0.8542, 0.6325], [17, 0.8751, 0.6572], [18, 0.8789, 0.6522], [19, 0.8697, 0.6464], [20, 0.8768, 0.6629], [21, 0.8617, 0.6506], [22, 0.8614, 0.6493], [23, 0.8737, 0.6645], [24, 0.8741, 0.6625], [25, 0.8657, 0.6577]], "PAIRS": "0.1,0.3;0.5,14.4;2.4,4.3;0.5,6.1;36.0,27.6;31.6,51.0;0.6,12.0;0.4,1.7;0.8,0.9;32.7,44.2;15.2,18.1;0.3,5.0;0.6,18.3;29.2,52.0;41.7,40.9;0.4,5.5;0.1,7.7;2.6,1.2;78.3,63.4;53.8,65.5;0.6,2.4;27.7,47.2;16.1,13.2;15.1,12.3;17.5,2.8;0.8,34.2;19.1,6.8;0.3,2.0;0.7,5.9;0.6,31.7;17.4,17.3;0.0,0.1;13.3,4.6;0.9,1.3;0.9,4.3;1.1,23.4;1.2,22.1;0.4,2.8;0.4,3.9;1.0,5.1;0.0,0.0;1.1,8.3;13.6,16.5;0.4,6.7;16.3,15.8;0.0,0.0;1.1,4.5;31.5,51.0;0.4,3.1;28.2,28.6;2.4,28.6;17.6,24.6;0.3,13.8;16.5,19.0;0.9,13.4;23.1,3.8;36.1,42.5;0.6,14.4;0.3,9.4;0.3,2.4;0.2,8.6;0.5,18.9;1.8,5.4;3.1,3.5;24.4,35.1;0.2,3.8;2.0,6.3;0.6,55.2;1.3,17.3;17.5,18.5;0.5,6.0;0.0,0.0;0.2,2.2;0.3,8.2;1.6,5.6;0.7,20.7;17.6,19.7;2.8,4.6;21.3,21.7;25.2,42.7;20.1,16.5;1.3,29.3;0.7,1.2;0.4,33.6;0.3,2.0;42.0,40.9;1.0,6.4;0.3,4.9;0.7,6.9;0.0,0.0;4.3,0.6;2.1,8.2;19.6,18.2;0.7,7.1;0.5,23.6;20.6,24.0;0.5,27.6;0.1,0.2;9.9,12.8;3.0,8.7;14.5,15.8;19.4,4.3;1.6,34.9;0.5,16.3;0.2,2.3;2.4,29.3;20.4,14.5;0.4,4.0;16.3,17.0;0.9,1.5;7.0,6.9;16.6,18.3;33.2,46.2;0.5,5.0;7.4,9.0;19.1,8.2;0.6,5.2;0.1,7.0;1.1,3.6;9.4,12.5;0.2,3.7;19.0,3.9;0.1,0.1;24.1,1.3;2.0,24.5;3.3,5.2;16.8,15.0;50.5,6.8;0.2,0.2;15.6,25.4;0.3,18.3;0.3,12.7;15.9,13.8;0.2,7.2;62.3,80.8;0.4,24.6;24.9,34.5;0.1,0.0;16.6,14.2;29.6,28.8;13.9,12.8;20.4,18.9;15.7,10.1;16.8,18.3;27.0,25.8;10.2,3.1;0.3,11.6;0.9,10.1;42.9,45.3;65.6,55.8;16.5,16.6;17.7,22.4;0.1,9.5;0.0,0.1;17.6,9.3;0.5,1.0;0.6,17.1;4.9,3.7;32.0,32.2;14.0,19.3;19.7,25.6;0.5,2.5;0.3,3.1;0.0,0.0;0.0,0.0;0.7,51.5;0.0,0.1;9.2,10.3;0.2,5.4;5.6,6.0;3.0,24.7;19.8,25.9;18.6,9.4;0.5,17.3;0.9,5.0;10.7,2.0;0.5,3.3;1.2,5.6;0.1,22.8;51.3,13.7;0.1,0.4;0.7,13.8;17.1,10.2;0.0,0.0;0.7,5.1;0.3,10.3;0.8,7.6;60.5,80.2;0.1,0.1;0.6,6.4;56.5,6.7;1.3,8.6;3.2,2.5;22.0,16.7;1.8,27.3;32.4,46.0;4.1,6.1;59.6,39.5;0.3,6.8;0.8,15.3;1.4,8.6;32.3,43.6;0.1,3.3;0.0,0.0;0.7,29.0;1.5,1.2;60.2,65.4;3.7,0.4;0.8,3.2;2.1,12.9;42.3,38.6;59.0,28.2;28.3,23.5;1.3,4.4;0.1,3.4;0.8,1.4;1.7,12.4;15.5,14.5;0.9,18.4;0.9,17.3;2.9,6.5;22.0,14.7;1.5,12.4;20.0,23.7;0.6,18.3;0.7,3.8;0.9,3.2;28.7,27.7;4.9,4.9;28.4,38.0;56.8,32.4;39.1,44.7;18.4,19.1;1.3,6.8;1.7,6.8;16.7,18.2;1.0,11.7;14.4,14.4;6.1,3.3;0.2,20.9;7.9,15.1;0.5,36.4;0.3,7.2;3.7,12.2;0.5,5.9;39.4,54.8;1.1,13.8;1.0,6.9;0.7,1.9;56.4,56.3;17.1,10.7;43.0,37.6;16.0,13.7;17.5,19.6;0.6,8.7;0.5,26.5;1.2,2.3;4.2,3.2;0.7,4.2;38.8,51.4;25.7,36.0;0.2,2.7;0.4,12.5;0.7,6.4;0.4,7.8;4.3,5.6;0.9,4.6;14.5,2.8;0.0,17.2;0.2,6.1;0.8,29.8;3.3,2.6;1.1,23.8;25.8,44.7;0.8,7.2;14.6,6.0;0.8,6.6;39.6,45.7;27.7,7.2;36.3,31.3;15.7,19.1;0.2,2.4;1.1,18.9;0.5,6.7;1.1,2.9;14.9,11.6;15.6,15.1;22.5,17.7;15.4,14.1;0.5,18.4;27.7,6.4;0.2,45.5;10.4,11.3;32.4,43.1;14.9,18.3;0.6,10.9;0.3,4.6;0.4,18.1;1.1,4.3;14.2,14.0;0.4,32.7;0.7,1.2;0.6,2.2;0.0,0.0;0.5,17.7;7.0,3.9;24.1,20.5;0.2,0.2;0.4,2.2;0.4,4.9;24.9,30.4;0.7,2.4;1.8,14.6;0.6,1.6;0.1,7.6;0.4,5.4;0.8,1.6;57.6,9.1;4.9,6.6;0.7,6.8;0.9,5.4;0.2,1.8;0.9,2.2;0.4,26.3;14.6,4.9;1.4,6.9;0.7,8.5;0.0,0.0;0.5,36.2;41.5,64.1;26.3,38.4;0.7,3.1;0.6,26.3;0.6,4.1;0.2,4.8;39.4,54.7;0.7,3.8;0.6,3.8;0.4,17.3;0.7,0.8;0.0,26.3;23.1,2.9;21.8,17.7;12.6,27.6;19.0,21.7;1.4,6.8;1.2,2.4;19.2,15.4;0.3,3.4;53.3,6.9;0.2,6.3;1.2,1.9;0.4,11.2;54.5,6.0;57.7,11.9;1.0,18.2;0.5,14.0;59.3,18.0;31.4,36.9;1.1,13.5;1.4,3.2;0.3,2.2;0.9,7.0;1.1,2.4;42.2,37.6;0.9,2.9;57.1,75.9;16.0,13.4;16.1,14.3;0.2,3.8;24.1,22.7;0.6,32.5;19.6,0.6;20.0,19.4;1.1,3.8;0.8,9.5;27.8,27.1;19.6,9.7;0.2,6.2;0.5,4.4;0.5,1.4;0.0,0.1;0.4,21.9;0.7,8.5;6.2,6.2;0.5,7.5;1.7,2.4;1.2,4.0;24.1,25.8"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f=(x,d=2)=>Number(x).toFixed(d);
+const full=R.ablation["Complete framework"];
+$("kpis").innerHTML=[[f(full[1]),"km/h speed MAE"],[f(full[2]),"km/h RMSE"],[f(R.runtime.FPS,1),"frames per second"],[f(R.detection.mAP50,3),"detection mAP@0.5"],[(R.tracking.Daylight.MOTA*100).toFixed(1)+"%","tracking MOTA"],["−"+R.paired["Baseline with multi-frame analysis"][5].toFixed(1)+"%","MAE vs multi-frame baseline"]].map(([n,l])=>`<div class="kpi"><div class="num">${n}</div><small>${l}</small></div>`).join("");
+const short={"Geometric baseline":"Geometric baseline (box height)","YOLO11 + ByteTrack + basic motion":"IPM, two-frame motion","Baseline with multi-frame analysis":"IPM + 1 s multi-frame fit","Full framework without ego-motion compensation":"Full, no ego-motion","Full framework without confidence-aware refinement":"Full, no confidence refinement","Complete framework":"Complete framework"};
+const ab=Object.entries(R.ablation);const amax=Math.max(...ab.map(a=>a[1][2]));
+$("abl").innerHTML=ab.map(([n,v])=>`<div class="bar${n==="Complete framework"?" win":""}"><div class="lab">${esc(short[n])}</div><div class="track"><i style="width:${v[1]/amax*100}%"></i><b style="width:${v[2]/amax*100}%"></b></div><div class="v">${f(v[1],1)}</div></div>`).join("");
+$("camh").textContent=f(R.calibration.cam_height,3);
+const inv=R.inventory;const tot=Object.values(inv).reduce((s,v)=>s+v.frames,0);
+$("split").tBodies[0].innerHTML=[["Training","train"],["Validation","val"],["Testing","test"]].map(([n,k])=>{const v=inv[k];return `<tr><td>${n}</td><td class="n">${v.sequences}</td><td class="n">${v.frames.toLocaleString()}</td><td class="n">${(v.frames/tot*100).toFixed(1)}%</td><td class="n">${v.vehicle_boxes.toLocaleString()}</td><td class="n">${v.vehicle_tracks}</td></tr>`}).join("");
+const D=R.detection;
+$("det").innerHTML=[["Precision",D.Precision],["Recall",D.Recall],["F1",D.F1],["mAP@0.5",D.mAP50],["mAP@0.5:0.95",D.mAP50_95],["Mean IoU",D.mean_iou]].map(([n,v])=>`<div class="row"><span>${n}</span><div class="t"><i style="width:${v*100}%"></i></div><span class="v">${f(v,3)}</span></div>`).join("");
+const T=R.tracking.Daylight;
+$("trk").innerHTML=[["MOTA",(T.MOTA*100).toFixed(1)+"%"],["IDF1",(T.IDF1*100).toFixed(1)+"%"],["HOTA",f(T.HOTA,3)],["DetA / AssA",f(T.DetA,3)+" / "+f(T.AssA,3)],["MOTP",(T.MOTP*100).toFixed(1)+"%"],["Identity switches",T.IDSW],["Fragmentations",T.Frag],["Mostly tracked / lost",T.MT+" / "+T.ML+" of "+T.GT]].map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join("");
+$("sfacts").innerHTML=[[f(full[1])+" km/h","mean absolute error"],[f(full[5])+" km/h","median absolute error"],[full[7].toFixed(1)+"%","within ±5 km/h"],["+"+f(full[6])+" km/h","mean bias"],[f(full[4],3),"R² (most vehicles near 0 km/h)"]].map(([n,l])=>`<div><span class="num">${n}</span><span>${l}</span></div>`).join("");
+const eb=R.error_by_speed;const emax=Math.max(...eb.map(e=>e[2]));
+$("bins").innerHTML=eb.map(e=>`<div class="row"><span>${esc(e[0])} km/h</span><div class="t"><i class="${e[2]>15?"r":""}" style="width:${e[2]/emax*100}%"></i></div><span class="v">${f(e[2],1)}</span></div>`).join("")+`<p class="cap">Observations per range: ${eb.map(e=>esc(e[0])+": "+e[1].toLocaleString()).join(" · ")}</p>`;
+const C=R.conditions,c0=C.Daylight[0];
+$("cond").tBodies[0].innerHTML=Object.entries(C).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${f(v[1])}</td><td class="n">${f(v[2])}</td><td class="n">${f(v[8],1)}</td><td class="n">${n==="High traffic density"?"subset":(v[0]/c0*100).toFixed(0)+"%"}</td></tr>`).join("");
+$("hota").innerHTML=Object.entries(R.tracking).map(([n,v])=>`<div class="row"><span>${esc(n)}</span><div class="t"><i class="${n==="Daylight"?"":"r"}" style="width:${v.HOTA*100}%"></i></div><span class="v">${f(v.HOTA,3)}</span></div>`).join("");
+const rt=R.runtime;const rmax=33.3;
+$("rt").innerHTML=[["Detect + track, mean",rt.det_track_ms_mean],["Detect + track, 95th pct",rt.det_track_ms_p95],["Speed stages",rt.speed_module_ms],["End to end",rt.end_to_end_ms],["30 FPS budget",33.33]].map(([n,v])=>`<div class="row" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.6em"><span>${n}</span><div class="t"><i class="${n.startsWith("30")?"r":""}" style="width:${v/rmax*100}%"></i></div><span class="v">${f(v,2)} ms</span></div>`).join("");
+$("ci").textContent=f(R.full_CI95[0])+"–"+f(R.full_CI95[1]);
+$("stat").tBodies[0].innerHTML=Object.entries(R.paired).map(([n,v])=>`<tr><td>${esc(short[n])}</td><td class="n">${v[5].toFixed(1)}%</td><td class="n">+${f(v[1])}</td><td class="n">+${f(v[2])}</td><td class="n">${v[3].toExponential(1)}</td><td class="n">${f(v[4])}</td></tr>`).join("");
+const pts=R.PAIRS.split(";").map(p=>p.split(",").map(Number));$("npts").textContent=pts.length;
+const css=getComputedStyle(document.documentElement);
+function axes(W,H,m,xmax,ymax,xs,ys,xl,yl,narrow){let g="";const tk=(mx)=>{const st=mx>60?20:10;const a=[];for(let v=0;v<=mx;v+=st)a.push(v);return a};
+ return g;}
+function drawScatter(){const s=$("scatter");const W=s.clientWidth,H=s.clientHeight,m={l:44,r:12,t:10,b:40};const mx=120;
+ const x=v=>m.l+v/mx*(W-m.l-m.r),y=v=>H-m.b-Math.min(v,mx)/mx*(H-m.t-m.b);const tks=W<520?[0,40,80,120]:[0,20,40,60,80,100,120];
+ let o=tks.map(t=>`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${t}</text><text x="${x(t)}" y="${H-m.b+18}" text-anchor="middle">${t}</text>`).join("");
+ o+=`<line x1="${x(0)}" y1="${y(0)}" x2="${x(mx)}" y2="${y(mx)}" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+ o+=pts.map(([a,b])=>`<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="var(--blue)" fill-opacity=".55"><title>reference ${a} · estimate ${b} km/h</title></circle>`).join("");
+ o+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">Reference speed (km/h)</text><text transform="translate(12,${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">Estimated (km/h)</text>`;s.innerHTML=o}
+function drawHist(){const s=$("hist");const W=s.clientWidth,H=s.clientHeight,m={l:44,r:12,t:10,b:40};const h=R.hist,mxv=Math.max(...h);
+ const bw=(W-m.l-m.r)/h.length,y=v=>H-m.b-v/mxv*(H-m.t-m.b);let o="";
+ [0,200,400,600,800].forEach(t=>{o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`});
+ o+=h.map((v,i)=>`<rect x="${m.l+i*bw+.5}" y="${y(v)}" width="${Math.max(bw-1,1)}" height="${H-m.b-y(v)}" fill="${i<24?"var(--grey)":"var(--blue)"}"><title>${-60+i*2.5} to ${-57.5+i*2.5} km/h: ${v}</title></rect>`).join("");
+ const ticks=W<520?[-60,0,60]:[-60,-40,-20,0,20,40,60];o+=ticks.map(t=>`<text x="${m.l+(t+60)/2.5*bw}" y="${H-m.b+18}" text-anchor="middle">${t}</text>`).join("");
+ o+=`<line x1="${m.l+24*bw}" x2="${m.l+24*bw}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)"/><text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">Estimated − reference (km/h)</text>`;s.innerHTML=o}
+function drawTrain(){const s=$("train");const W=s.clientWidth,H=s.clientHeight,m={l:40,r:92,t:10,b:28};const tc=R.train_curve;
+ const x=e=>m.l+(e-1)/24*(W-m.l-m.r),y=v=>H-m.b-(v-.3)/.65*(H-m.t-m.b);let o="";
+ [.4,.6,.8].forEach(t=>{o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`});
+ [1,5,10,15,20,25].forEach(e=>{o+=`<text x="${x(e)}" y="${H-8}" text-anchor="middle">${e}</text>`});
+ const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${tc.map(t=>x(t[0])+","+y(t[k])).join(" ")}"/>`;
+ o+=line(1,"var(--blue)")+line(2,"var(--red)");const L=tc[tc.length-1];
+ o+=`<text x="${x(25)+6}" y="${y(L[1])+4}" style="fill:var(--blue)">mAP@0.5</text><text x="${x(25)+6}" y="${y(L[2])+4}" style="fill:var(--red)">@0.5:0.95</text>`;s.innerHTML=o}
+const draws=[["scatter",drawScatter],["hist",drawHist],["train",drawTrain]];
+const ro=new ResizeObserver(()=>draws.forEach(([id,fn])=>{try{fn()}catch(e){}}));
+draws.forEach(([id])=>ro.observe($(id)));
+}
+</script>
+</body>
+</html>

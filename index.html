@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed Estimation Test Bench</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab test bench for the thesis framework, used by the author, supervisors and examiners
+   IDEA a dashcam monitor on a German road-sign panel: footage large, calibration as sign plates beside it
+   PICTURE the annotated video itself, boxes with track ID and km/h, horizon line drawn over it
+   COLOUR white ground, ink #121417, sign blue #1d4f9c for frame and controls, signal red #e0402a for speeds
+   TYPE Barlow Semi Condensed for titles and readouts + Barlow text
+   LAYOUT laptop: video 2/3 left, controls and live readout right, track table full width below; phone: title, video, controls, table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1215);--ink:light-dark(#121417,#e9ecef);--mute:light-dark(#5b6168,#9aa3ad);--rule:light-dark(#dfe2e6,#2a3037);--blue:light-dark(#1d4f9c,#3d74c9);--blue2:light-dark(#e8eef8,#16202e);--red:light-dark(#e0402a,#ff6a52);--panel:light-dark(#f5f6f8,#161a1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+h1{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 8px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.top{background:var(--blue);color:#fff;padding:18px max(4vw,16px)}
+.top .in{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.top p{margin:0;color:#dfe8f6;font-size:15px}
+main{max-width:1320px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.screen{background:#0b0d10;border:4px solid var(--blue);border-radius:8px;position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden}
+.screen canvas{width:100%;height:100%;object-fit:contain;display:block}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#dfe8f6;padding:20px}
+.drop.hide{display:none}
+.drop .num{font-size:24px;color:#fff;display:block;margin-bottom:6px}
+.drop label{display:inline-block;margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,.btn{display:inline-block;font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:2px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+button.ghost,.btn.ghost{background:transparent;color:var(--blue)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.prog{flex:1 1 160px;height:10px;background:var(--rule);border-radius:5px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red)}
+.status{font-size:14px;color:var(--mute);margin-top:6px;min-height:21px}
+.side{display:grid;gap:14px}
+.plate{background:var(--panel);border:1px solid var(--rule);border-left:6px solid var(--blue);border-radius:6px;padding:14px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-bottom:10px}
+.field label{font-size:15px}
+.field output{font-family:"Barlow Semi Condensed",sans-serif;font-size:18px;white-space:nowrap}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--blue);height:28px}
+select,input[type=number]{font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.readout div{border-top:3px solid var(--blue);padding-top:6px}
+.readout .num{font-size:26px;font-weight:700;line-height:1.1;display:block;white-space:nowrap}
+.readout span{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input{width:6.5em;min-height:36px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.empty{color:var(--mute);padding:14px 0}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin-top:26px;border-top:1px solid var(--rule);padding-top:18px}
+.how div{font-size:15px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.readout .num{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><h1>Speed estimation test bench</h1><p>YOLO11 · ByteTrack-style tracking · IPM · ego-motion · confidence-aware Kalman refinement, all running in your browser · <a href="results.html" style="color:#fff;font-weight:600">See the thesis results</a></p></div></div>
+<main>
+ <div class="grid">
+  <section>
+   <div class="screen" id="screen">
+    <canvas id="cv" width="1280" height="720" aria-label="Video with detections"></canvas>
+    <div class="drop" id="drop"><div><span class="num">Load a road video to test</span>Dashcam or roadside footage, MP4 or WebM. Nothing is uploaded: it stays on this device.<br><label class="btn">Choose video<input type="file" id="file" accept="video/*"></label></div></div>
+   </div>
+   <div class="bar">
+    <button id="run" disabled>Analyse video</button>
+    <button id="stop" class="ghost" disabled>Stop</button>
+    <button id="replay" class="ghost" disabled>Replay with overlay</button>
+    <div class="prog" aria-hidden="true"><i id="pbar"></i></div>
+   </div>
+   <div class="status" id="status" role="status">Loading the YOLO11 model…</div>
+  </section>
+  <aside class="side">
+   <div class="plate">
+    <h2>Live readout</h2>
+    <div class="readout">
+     <div><span class="num" id="rVeh">–</span><span>vehicles tracked</span></div>
+     <div><span class="num" id="rMs">–</span><span>ms per frame</span></div>
+     <div><span class="num" id="rFps">–</span><span>FPS on this device</span></div>
+    </div>
+    <p class="note">The thesis measured 60 FPS on a Tesla T4 GPU; a browser CPU is several times slower, so analysis runs frame by frame.</p>
+   </div>
+   <div class="plate">
+    <h2>Camera calibration</h2>
+    <div class="field"><label for="preset">Preset</label><span></span>
+     <select id="preset" style="grid-column:1/-1"><option value="dash">Phone on dashboard</option><option value="kitti">KITTI test car</option><option value="pole">Roadside pole, static</option></select></div>
+    <div class="field"><label for="ch">Camera height above road</label><output id="chO"></output><input type="range" id="ch" min="0.8" max="8" step="0.05"></div>
+    <div class="field"><label for="fov">Horizontal field of view</label><output id="fovO"></output><input type="range" id="fov" min="40" max="120" step="1"></div>
+    <div class="field"><label for="hz">Horizon line (red dashes)</label><output id="hzO"></output><input type="range" id="hz" min="5" max="95" step="0.5"></div>
+    <div class="field"><label for="ego">Your own speed</label><output id="egoO"></output><input type="range" id="ego" min="0" max="130" step="1"></div>
+    <div class="field"><label for="sfps">Frames analysed per second</label><output id="sfpsO"></output><input type="range" id="sfps" min="2" max="15" step="1"></div>
+    <p class="note">Put the horizon line where the road vanishes. Speeds are ground speeds, so set your own speed when the camera is moving (0 for a static camera).</p>
+   </div>
+   <div class="plate">
+    <h3>Detector</h3>
+    <p class="note" id="mdl">COCO-pretrained YOLO11n (car, motorcycle, bus, truck).</p>
+    <label class="btn ghost" style="margin-top:8px">Use my own .onnx<input type="file" id="mfile" accept=".onnx"></label>
+    <p class="note">A YOLO11 ONNX export (e.g. the KITTI fine-tuned best.pt → model.export(format="onnx")). One-class models are treated as "vehicle".</p>
+   </div>
+  </aside>
+ </div>
+
+ <section style="margin-top:22px">
+  <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between">
+   <h2>Tracked vehicles</h2>
+   <div class="bar" style="margin:0"><button id="copy" class="ghost" disabled>Copy CSV</button><span class="note" id="mae"></span></div>
+  </div>
+  <p class="note">Type a vehicle's true speed (from a radar gun, a GPS log or a known speed limit pass) to see the error.</p>
+  <div class="scroll"><table><thead><tr><th>Vehicle</th><th class="n">Latest km/h</th><th class="n">Median km/h</th><th class="n">Distance m</th><th class="n">Frames</th><th class="n">True km/h</th><th class="n">Error</th></tr></thead><tbody id="tbody"><tr><td colspan="7" class="empty">No vehicles yet. Load a video and press Analyse.</td></tr></tbody></table></div>
+ </section>
+
+ <div class="how">
+  <div><h3>1. Detect and track</h3>YOLO11 finds vehicles in each analysed frame; a ByteTrack-style matcher keeps one ID per vehicle, recovering low-confidence boxes in a second pass.</div>
+  <div><h3>2. Box to metres</h3>Inverse perspective mapping turns the bottom-centre of each box into road-plane distance using camera height, field of view and horizon.</div>
+  <div><h3>3. Remove your motion</h3>Your own speed is added along the road so stationary cars read near 0 km/h.</div>
+  <div><h3>4. Refine with confidence</h3>A Kalman filter weights each position by its range-dependent IPM error and detection confidence, rejects outliers (χ² gate 9.21), then a 5-sample median smooths the readout.</div>
+ </div>
+</main>
+
+<script src="ort/ort.wasm.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const VEH={2:"car",3:"motorcycle",5:"bus",7:"truck"};
+const S={session:null,nc:80,inName:"images",video:null,url:null,running:false,frames:[],tracks:new Map(),nextId:1,times:[],W:1280,H:720};
+const P={dash:{ch:1.3,fov:70,hz:50,ego:40},kitti:{ch:1.65,fov:82,hz:46,ego:30},pole:{ch:5,fov:60,hz:30,ego:0}};
+const KF={sp:4,sa:4,gate:9.21};
+const cv=$("cv"),ctx=cv.getContext("2d");
+const status=t=>{$("status").textContent=t};
+const colors=["#e0402a","#1d9c5f","#d18b00","#7a4fd1","#0a8fb5","#c2185b","#5d7d1a","#ef6c00"];
+const col=id=>colors[id%colors.length];
+const fmt=(x,d=0)=>Number.isFinite(x)?x.toFixed(d):"–";
+
+function setPreset(k){const p=P[k];for(const n of["ch","fov","hz","ego"])$(n).value=p[n];syncOut()}
+function syncOut(){$("chO").textContent=(+$("ch").value).toFixed(2)+" m";$("fovO").textContent=$("fov").value+"°";$("hzO").textContent=$("hz").value+"% down";$("egoO").textContent=$("ego").value+" km/h";$("sfpsO").textContent=$("sfps").value;if(S.video&&!S.running)drawFrame(S.lastDraw||[])}
+$("sfps").value=10;setPreset("dash");
+$("preset").onchange=e=>setPreset(e.target.value);
+for(const n of["ch","fov","hz","ego","sfps"])$(n).oninput=syncOut;
+
+ort.env.wasm.wasmPaths=new URL("ort/",document.baseURI).href;ort.env.wasm.numThreads=1;
+async function loadModel(buf,label){
+ status("Loading "+label+"…");
+ const s=await ort.InferenceSession.create(buf,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+ S.session=s;S.inName=s.inputNames[0];
+ const probe=await s.run({[S.inName]:new ort.Tensor("float32",new Float32Array(3*640*640),[1,3,640,640])});
+ const o=probe[s.outputNames[0]];S.nc=o.dims[1]-4;
+ $("mdl").textContent=label+(S.nc===80?" (COCO: car, motorcycle, bus, truck).":` (${S.nc} class${S.nc>1?"es":""}, all treated as vehicle).`);
+ status(S.video?"Model ready. Press Analyse.":"Model ready. Load a road video.");$("run").disabled=!S.video;
+}
+fetch("model/yolo11n.onnx").then(r=>{if(!r.ok)throw new Error("model file "+r.status);return r.arrayBuffer()}).then(b=>loadModel(new Uint8Array(b),"COCO-pretrained YOLO11n")).catch(e=>status("Could not load the model: "+e.message));
+$("mfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadModel(new Uint8Array(await f.arrayBuffer()),f.name)}catch(err){status("That file is not a YOLO11 ONNX export: "+err.message)}};
+
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;if(S.url)URL.revokeObjectURL(S.url);
+ const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";S.url=URL.createObjectURL(f);v.src=S.url;
+ v.onloadeddata=async()=>{S.video=v;S.W=v.videoWidth;S.H=v.videoHeight;cv.width=S.W;cv.height=S.H;$("screen").style.aspectRatio=S.W+"/"+S.H;$("drop").classList.add("hide");
+  await seek(Math.min(0.5,v.duration/2));S.lastDraw=[];drawFrame([]);$("run").disabled=!S.session;$("replay").disabled=true;
+  status(`${f.name}: ${S.W}×${S.H}, ${v.duration.toFixed(1)} s. Line up the horizon, set your speed, then Analyse.`)};
+ v.onerror=()=>status("This browser can't decode that video. Try an MP4 (H.264) file.")};
+const seek=t=>new Promise(r=>{const v=S.video;const done=()=>{v.removeEventListener("seeked",done);r()};v.addEventListener("seeked",done);v.currentTime=t});
+
+function preprocess(){const W=S.W,H=S.H,r=Math.min(640/W,640/H),nw=Math.round(W*r),nh=Math.round(H*r),px=(640-nw)/2,py=(640-nh)/2;
+ const c=preprocess.c||(preprocess.c=document.createElement("canvas"));c.width=640;c.height=640;const g=c.getContext("2d",{willReadFrequently:true});
+ g.fillStyle="rgb(114,114,114)";g.fillRect(0,0,640,640);g.drawImage(S.video,px,py,nw,nh);const d=g.getImageData(0,0,640,640).data,a=new Float32Array(3*640*640),N=640*640;
+ for(let i=0;i<N;i++){a[i]=d[i*4]/255;a[i+N]=d[i*4+1]/255;a[i+2*N]=d[i*4+2]/255}return{t:new ort.Tensor("float32",a,[1,3,640,640]),r,px,py}}
+function iou(a,b){const x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]),x2=Math.min(a[2],b[2]),y2=Math.min(a[3],b[3]);const i=Math.max(0,x2-x1)*Math.max(0,y2-y1);return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i+1e-9)}
+async function detect(){const{t,r,px,py}=preprocess();const out=await S.session.run({[S.inName]:t});const o=out[S.session.outputNames[0]],d=o.data,N=o.dims[2],nc=S.nc;
+ const cls=nc===80?[2,3,5,7]:[...Array(nc).keys()];const c=[];
+ for(let j=0;j<N;j++){let best=0,bc=-1;for(const k of cls){const s=d[(4+k)*N+j];if(s>best){best=s;bc=k}}
+  if(best<0.1)continue;const cx=d[j],cy=d[N+j],w=d[2*N+j],h=d[3*N+j];
+  c.push({b:[(cx-w/2-px)/r,(cy-h/2-py)/r,(cx+w/2-px)/r,(cy+h/2-py)/r].map((v,i)=>Math.max(0,Math.min(i%2?S.H:S.W,v))),s:best,k:bc})}
+ c.sort((a,b)=>b.s-a.s);const keep=[];for(const x of c){if(keep.every(y=>iou(x.b,y.b)<0.5))keep.push(x);if(keep.length>=100)break}return keep}
+
+function match(tr,dets,thr){const pairs=[];tr.forEach((t,i)=>dets.forEach((d,j)=>{const v=iou(t.pred,d.b);if(v>=thr)pairs.push([v,i,j])}));pairs.sort((a,b)=>b[0]-a[0]);
+ const ut=new Set(tr.map((_,i)=>i)),ud=new Set(dets.map((_,j)=>j)),m=[];for(const[,i,j]of pairs)if(ut.has(i)&&ud.has(j)){ut.delete(i);ud.delete(j);m.push([i,j])}return{m,ut:[...ut],ud:[...ud]}}
+function track(dets,t){const act=[...S.tracks.values()].filter(x=>t-x.last<=3);
+ for(const x of act){const g=(t-x.last);x.pred=x.box.map((v,i)=>v+x.vel[i]*g)}
+ const hi=dets.filter(d=>d.s>=0.25),lo=dets.filter(d=>d.s<0.25);
+ const a=match(act,hi,0.2);const rest=a.ut.map(i=>act[i]);const b=match(rest,lo,0.5);
+ const upd=(x,d)=>{const g=Math.max(t-x.last,1e-3);x.vel=x.vel.map((v,i)=>0.7*v+0.3*(d.b[i]-x.box[i])/g);x.box=d.b;x.conf=d.s;x.last=t;x.hits++};
+ a.m.forEach(([i,j])=>upd(act[i],hi[j]));b.m.forEach(([i,j])=>upd(rest[i],lo[j]));
+ for(const j of a.ud){const d=hi[j];const id=S.nextId++;S.tracks.set(id,{id,box:d.b,vel:[0,0,0,0],conf:d.s,last:t,hits:1,kf:null,misses:0,hist:[],speeds:[],Z:NaN})}
+ return[...S.tracks.values()].filter(x=>x.last===t)}
+
+function geom(){const f=S.W/2/Math.tan(+$("fov").value*Math.PI/360);return{f,cx:S.W/2,v0:S.H*(+$("hz").value)/100,h:+$("ch").value,ego:+$("ego").value/3.6}}
+function locate(x,G){const u=(x.box[0]+x.box[2])/2,v=x.box[3],dy=(v-G.v0)/G.f;if(dy<=0.004)return null;const Z=G.h/dy;if(Z>80)return null;const X=(u-G.cx)/G.f*Z;return{X,Z}}
+function speed(x,t,G){const p=locate(x,G);if(!p)return NaN;x.Z=p.Z;const z=[p.X,p.Z+G.ego*t];
+ const edge=x.box[0]<3||x.box[2]>S.W-3||x.box[3]>S.H-3;const sZ=p.Z**2*KF.sp/(G.f*G.h),sX=Math.hypot(p.Z*KF.sp/G.f,Math.abs(p.X)/p.Z*sZ);
+ const inf=1/Math.max(x.conf,0.05)**2*(edge?25:1),R=[sX*sX*inf,sZ*sZ*inf];x.n=(x.n||0)+1;
+ if(!x.kf||x.misses>=3){x.kf={s:[z[0],z[1],0,0],P:[[R[0],0,0,0],[0,R[1],0,0],[0,0,225,0],[0,0,0,225]],t};x.misses=0;return NaN}
+ const k=x.kf,dt=t-k.t;k.t=t;const q=KF.sa**2,F=[[1,0,dt,0],[0,1,0,dt],[0,0,1,0],[0,0,0,1]];
+ const Q=[[dt**4/4,0,dt**3/2,0],[0,dt**4/4,0,dt**3/2],[dt**3/2,0,dt*dt,0],[0,dt**3/2,0,dt*dt]].map(r=>r.map(v=>v*q));
+ const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,i)=>s+v*B[i][j],0))),T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+ k.s=F.map(r=>r.reduce((s,v,i)=>s+v*k.s[i],0));k.P=mul(mul(F,k.P),T(F)).map((r,i)=>r.map((v,j)=>v+Q[i][j]));
+ const y=[z[0]-k.s[0],z[1]-k.s[1]],Sm=[[k.P[0][0]+R[0],k.P[0][1]],[k.P[1][0],k.P[1][1]+R[1]]],det=Sm[0][0]*Sm[1][1]-Sm[0][1]*Sm[1][0];
+ const Si=[[Sm[1][1]/det,-Sm[0][1]/det],[-Sm[1][0]/det,Sm[0][0]/det]],d2=y[0]*(Si[0][0]*y[0]+Si[0][1]*y[1])+y[1]*(Si[1][0]*y[0]+Si[1][1]*y[1]);
+ if(d2>KF.gate)x.misses++;else{const Kg=k.P.map(r=>[r[0]*Si[0][0]+r[1]*Si[1][0],r[0]*Si[0][1]+r[1]*Si[1][1]]);
+  k.s=k.s.map((v,i)=>v+Kg[i][0]*y[0]+Kg[i][1]*y[1]);k.P=k.P.map((r,i)=>r.map((v,j)=>v-(Kg[i][0]*k.P[0][j]+Kg[i][1]*k.P[1][j])));x.misses=0}
+ if(x.n<5)return NaN;x.hist.push(Math.hypot(k.s[2],k.s[3])*3.6);const h=x.hist.slice(-5).sort((a,b)=>a-b);return h[h.length>>1]}
+
+function drawFrame(items){const W=S.W,H=S.H;ctx.drawImage(S.video,0,0,W,H);const lw=Math.max(2,W/500),fs=Math.max(14,Math.round(W/60));
+ ctx.setLineDash([lw*5,lw*4]);ctx.strokeStyle="#ff6a52";ctx.lineWidth=lw;const hy=H*(+$("hz").value)/100;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(W,hy);ctx.stroke();ctx.setLineDash([]);
+ ctx.font=`600 ${fs}px Barlow, sans-serif`;
+ for(const it of items){const[x1,y1,x2,y2]=it.b;ctx.strokeStyle=col(it.id);ctx.lineWidth=lw*1.5;ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+  const lab=`ID ${it.id} · `+(Number.isFinite(it.v)?Math.round(it.v)+" km/h":"measuring…");const tw=ctx.measureText(lab).width+12,ty=Math.max(fs+8,y1);
+  ctx.fillStyle=col(it.id);ctx.fillRect(x1,ty-fs-8,tw,fs+8);ctx.fillStyle="#fff";ctx.fillText(lab,x1+6,ty-6)}
+ S.lastDraw=items}
+
+async function analyse(){if(!S.session||!S.video)return;S.running=true;S.tracks=new Map();S.nextId=1;S.frames=[];S.times=[];
+ $("run").disabled=true;$("stop").disabled=false;$("replay").disabled=true;$("copy").disabled=true;const G=geom(),v=S.video,step=1/(+$("sfps").value),dur=v.duration;
+ for(let t=0;t<dur&&S.running;t+=step){await seek(t);const t0=performance.now();const dets=await detect();const live=track(dets,t);
+  const items=live.map(x=>{const sp=speed(x,t,G);if(Number.isFinite(sp))x.speeds.push(sp);return{id:x.id,b:x.box.slice(),v:sp,Z:x.Z,c:x.conf}});
+  const ms=performance.now()-t0;S.times.push(ms);S.frames.push({t,items});drawFrame(items);
+  $("pbar").style.width=(t/dur*100)+"%";$("rVeh").textContent=items.length;$("rMs").textContent=fmt(ms);const avg=S.times.reduce((a,b)=>a+b,0)/S.times.length;$("rFps").textContent=fmt(1000/avg,1);
+  status(`Analysing ${t.toFixed(1)} / ${dur.toFixed(1)} s`);if(S.frames.length%5===0)table()}
+ const done=S.running;S.running=false;$("pbar").style.width=done?"100%":$("pbar").style.width;$("run").disabled=false;$("stop").disabled=true;$("replay").disabled=!S.frames.length;$("copy").disabled=!S.frames.length;
+ table();status(`${done?"Done":"Stopped"}: ${S.frames.length} frames, ${S.tracks.size} vehicles, ${fmt(S.times.reduce((a,b)=>a+b,0)/Math.max(1,S.times.length))} ms per frame on this device.`)}
+$("run").onclick=analyse;$("stop").onclick=()=>{S.running=false};
+
+const truth={};
+function table(){const rows=[...S.tracks.values()].filter(x=>x.hits>=3).sort((a,b)=>a.id-b.id);
+ if(!rows.length){$("tbody").innerHTML='<tr><td colspan="7" class="empty">No vehicle was tracked long enough yet.</td></tr>';return}
+ $("tbody").innerHTML=rows.map(x=>{const med=x.speeds.length?[...x.speeds].sort((a,b)=>a-b)[x.speeds.length>>1]:NaN,last=x.speeds.at(-1),tr=truth[x.id];
+  const err=Number.isFinite(med)&&tr!==undefined&&tr!==""?(med-tr):NaN;
+  return `<tr><td><span class="sw" style="background:${col(x.id)}"></span>ID ${x.id}</td><td class="n">${fmt(last)}</td><td class="n">${fmt(med)}</td><td class="n">${fmt(x.Z)}</td><td class="n">${x.hits}</td><td class="n"><input type="number" inputmode="decimal" min="0" step="1" data-id="${x.id}" value="${tr??""}" aria-label="True speed of vehicle ${x.id}"></td><td class="n">${Number.isFinite(err)?(err>0?"+":"")+err.toFixed(1):"–"}</td></tr>`}).join("");
+ const errs=rows.map(x=>{const tr=truth[x.id];if(tr===undefined||tr==="")return NaN;const s=[...x.speeds].sort((a,b)=>a-b);return s.length?Math.abs(s[s.length>>1]-tr):NaN}).filter(Number.isFinite);
+ $("mae").textContent=errs.length?`MAE over ${errs.length} vehicle${errs.length>1?"s":""} with a true speed: ${(errs.reduce((a,b)=>a+b,0)/errs.length).toFixed(2)} km/h`:""}
+$("tbody").addEventListener("change",e=>{const i=e.target.dataset.id;if(!i)return;truth[i]=e.target.value===""?"":+e.target.value;setTimeout(table,0)});
+
+$("replay").onclick=()=>{const v=S.video;if(!v)return;v.currentTime=0;v.play();const tick=()=>{if(v.paused||v.ended){$("replay").disabled=false;return}
+ let best=S.frames[0];for(const fr of S.frames){if(fr.t<=v.currentTime)best=fr;else break}drawFrame(best?best.items:[]);requestAnimationFrame(tick)};$("replay").disabled=true;requestAnimationFrame(tick)};
+
+$("copy").onclick=async()=>{const lines=["time_s,vehicle_id,x1,y1,x2,y2,confidence,distance_m,speed_kmh"];
+ for(const fr of S.frames)for(const it of fr.items)lines.push([fr.t.toFixed(2),it.id,...it.b.map(v=>v.toFixed(1)),it.c.toFixed(3),fmt(it.Z,2),fmt(it.v,2)].join(","));
+ try{await navigator.clipboard.writeText(lines.join("\n"));status(`Copied ${lines.length-1} rows as CSV.`)}catch(e){status("Copy was blocked by the browser.")}};
+}
+</script>
+</body>
+</html>
